@@ -1,0 +1,14 @@
+{
+  "id": "sauce-tomate",
+  "name": "Sauce tomate mijotée",
+  "version": 2,
+  "zone": 2,
+  "steps": [
+    { "id": "chauffe", "label": "Chauffer la sauce", "type": "heat_until",
+      "power": 6, "target_temp_c": 90, "timeout_s": 1200 },
+    { "id": "mijoter", "label": "Mijoter", "type": "regulate",
+      "power": 4, "target_temp_c": 92, "hysteresis_c": 2, "duration_s": 1500 },
+    { "id": "basilic", "label": "Finition", "type": "wait_user",
+      "power": 1, "prompt": "Ajoutez le basilic et goûtez, puis validez", "timeout_s": 300 }
+  ]
+}

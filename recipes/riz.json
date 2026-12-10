@@ -1,0 +1,16 @@
+{
+  "id": "riz-absorption",
+  "name": "Riz par absorption",
+  "version": 1,
+  "zone": 1,
+  "steps": [
+    { "id": "ajout", "label": "Préparer la casserole", "type": "wait_user",
+      "power": 0, "prompt": "Versez 200 g de riz rincé et 300 ml d'eau, couvrez, puis validez", "timeout_s": 300 },
+    { "id": "ebullition", "label": "Porter à ébullition", "type": "heat_until",
+      "power": 8, "target_temp_c": 98, "timeout_s": 900 },
+    { "id": "absorption", "label": "Cuisson à feu doux", "type": "hold",
+      "power": 2, "duration_s": 720 },
+    { "id": "repos", "label": "Repos hors du feu", "type": "hold",
+      "power": 0, "duration_s": 300 }
+  ]
+}

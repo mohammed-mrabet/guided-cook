@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "GCC Debug",            cxx: g++,     type: Debug,   sanitize: "" }
+          - { name: "Clang Release",        cxx: clang++, type: Release, sanitize: "" }
+          - { name: "ASan + UBSan",         cxx: g++,     type: Debug,   sanitize: "address,undefined" }
+          - { name: "ThreadSanitizer",      cxx: clang++, type: Debug,   sanitize: "thread" }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Outils
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Interface CAN virtuelle (vcan0)
+        run: |
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+          if sudo modprobe vcan; then
+            sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0 && ip link show vcan0
+          else
+            echo "::warning::module vcan indisponible : le test SocketCAN sera ignoré"
+          fi
+      - name: Entropie ASLR compatible avec les sanitizers
+        if: matrix.sanitize != ''
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Configuration
+        run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DGC_SANITIZE=${{ matrix.sanitize }}
+      - name: Compilation (avertissements = erreurs)
+        run: cmake --build build
+      - name: Tests GoogleTest / GMock
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: ctest --test-dir build --output-on-failure -j 4 --output-junit junit.xml
+      - name: Recettes livrées valides
+        run: ./build/guided_cook --check recipes/*.json
+      - name: Démonstration accélérée (UART sur pseudo-terminal)
+        if: matrix.name == 'GCC Debug'
+        run: ./build/guided_cook --recipe recipes/pates.json --backend uart-sim --speed 50 --auto --trace trace.csv < /dev/null
+      - name: Analyse de la trace
+        if: matrix.name == 'GCC Debug'
+        run: |
+          pip install matplotlib pytest
+          python3 -m pytest -q tools/tests
+          python3 tools/analyse_trace.py trace.csv --png courbe.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultats-${{ matrix.cxx }}-${{ matrix.type }}-${{ matrix.sanitize || 'none' }}
+          path: |
+            build/junit.xml
+            trace.csv
+            courbe.png
+          if-no-files-found: ignore
+
+  raspberry-pi:
+    name: Raspberry Pi (aarch64) – compilation croisée et tests sous QEMU
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-aarch64-linux-gnu qemu-user
+      - run: cmake --preset rpi
+      - run: cmake --build --preset rpi
+      - run: file build-rpi/guided_cook
+      - run: ctest --preset rpi -j 4
+      - run: qemu-aarch64 -L /usr/aarch64-linux-gnu build-rpi/guided_cook --check recipes/*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guided_cook-aarch64
+          path: build-rpi/guided_cook
+
+  conan:
+    name: Dépendances par Conan 2
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build && pip install conan
+      - run: conan profile detect
+      - run: conan install . --output-folder=build-conan --build=missing -s compiler.cppstd=17
+      - run: cmake -S . -B build-conan -G Ninja -DCMAKE_TOOLCHAIN_FILE=build-conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-conan
+      - run: ctest --test-dir build-conan --output-on-failure
+
+  mutation:
+    name: Test de mutation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: cmake --preset dev && cmake --build --preset dev
+      - run: python3 tools/mutation_test.py

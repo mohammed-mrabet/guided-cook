@@ -1,0 +1,11 @@
+# Dépendances par Conan 2 (alternative au téléchargement automatique de CMake) :
+#   conan profile detect
+#   conan install . --output-folder=build-conan --build=missing
+#   cmake -S . -B build-conan -G Ninja -DCMAKE_TOOLCHAIN_FILE=build-conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+[requires]
+nlohmann_json/3.11.3
+gtest/1.15.0
+
+[generators]
+CMakeDeps
+CMakeToolchain

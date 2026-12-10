@@ -1,0 +1,16 @@
+{
+  "id": "pates-al-dente",
+  "name": "Pâtes al dente",
+  "version": 1,
+  "zone": 0,
+  "steps": [
+    { "id": "ebullition", "label": "Porter l'eau à ébullition", "type": "heat_until",
+      "power": 9, "target_temp_c": 99, "timeout_s": 1200 },
+    { "id": "ajout", "label": "Ajouter les pâtes", "type": "wait_user",
+      "power": 9, "prompt": "Salez l'eau, ajoutez 250 g de pâtes, puis validez", "timeout_s": 180 },
+    { "id": "cuisson", "label": "Cuisson à frémissement", "type": "regulate",
+      "power": 7, "target_temp_c": 97, "hysteresis_c": 1.5, "duration_s": 540 },
+    { "id": "egoutter", "label": "Égoutter", "type": "wait_user",
+      "power": 0, "prompt": "Égouttez les pâtes, puis validez", "timeout_s": 300 }
+  ]
+}
